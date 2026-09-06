@@ -30,6 +30,7 @@ import {
 } from "../../services/profile";
 import { supabase } from "../../lib/supabase";
 import ProfileAvatar from "../../components/common/ProfileAvatar";
+import { getProfileImageUrl } from "../../services/profileImage";
 
 const PAGE_SIZE = 100;
 const DAILY_LIKE_LIMIT = 20;
@@ -311,13 +312,15 @@ function ProfileInfoRow({
   children,
 }) {
   return (
-    <div className="flex items-center gap-2 text-[10px] font-semibold text-white/45">
-      <Icon
-        size={13}
-        className="shrink-0 text-white/25"
-      />
+    <div className="flex min-w-0 items-center gap-2 text-[10px] font-semibold text-white/45">
+      {Icon && (
+        <Icon
+          size={13}
+          className="shrink-0 text-white/25"
+        />
+      )}
 
-      <span className="truncate">
+      <span className="min-w-0 truncate">
         {children}
       </span>
     </div>
@@ -1487,7 +1490,6 @@ export default function Discover() {
 
               <FilterSection
                 title="Profession / Role"
-                icon={BriefcaseIcon}
               >
                 <div className="relative">
                   <Search
@@ -1948,23 +1950,32 @@ export default function Discover() {
             ) : (
               /* PROFILE CARD */
 
-              <div className="mx-auto w-full max-w-xl">
-                <div className="relative">
-                  <article className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#090909] shadow-2xl">
+              <div className="mx-auto w-full max-w-[560px] min-w-0">
+                <div className="relative w-full min-w-0">
+                  <article className="w-full min-w-0 overflow-hidden rounded-[2rem] border border-white/10 bg-[#090909] shadow-2xl">
                     {/* IMAGE */}
 
-                    <div className="relative aspect-[4/5] max-h-[650px] overflow-hidden bg-black">
-                      <ProfileAvatar
-                        path={
-                          currentProfile.profile_image_path
-                        }
-                        name={
-                          currentProfile.name
-                        }
-                        size="2xl"
-                        rounded="square"
-                        className="absolute inset-0 h-full w-full rounded-none border-0"
-                      />
+                    <div className="relative w-full aspect-[4/5] max-h-[650px] overflow-hidden bg-zinc-950">
+                      {currentProfile.profile_image_path ? (
+                        <img
+                          src={getProfileImageUrl(
+                            currentProfile.profile_image_path
+                          )}
+                          alt={`${currentProfile.name || "Devly"} profile`}
+                          className="absolute inset-0 h-full w-full object-cover object-center"
+                          loading="eager"
+                          decoding="async"
+                          draggable="false"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center bg-zinc-950">
+                          <UserRound
+                            size={72}
+                            strokeWidth={1.2}
+                            className="text-white/15"
+                          />
+                        </div>
+                      )}
 
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
 
@@ -2067,11 +2078,7 @@ export default function Discover() {
                           )}
 
                           {currentProfile.college_company && (
-                            <ProfileInfoRow
-                              icon={
-                                BriefcaseIcon
-                              }
-                            >
+                            <ProfileInfoRow>
                               {
                                 currentProfile.college_company
                               }
@@ -2388,11 +2395,7 @@ export default function Discover() {
 
                     {currentProfile.college_company && (
                       <div className="mt-2">
-                        <ProfileInfoRow
-                          icon={
-                            BriefcaseIcon
-                          }
-                        >
+                        <ProfileInfoRow>
                           {
                             currentProfile.college_company
                           }
@@ -2759,38 +2762,5 @@ export default function Discover() {
           </div>
         )}
     </div>
-  );
-}
-
-/*
- * Local briefcase icon.
- *
- * We intentionally keep this as a local SVG
- * instead of depending on a particular Lucide
- * export name.
- */
-function BriefcaseIcon(props) {
-  return (
-    <svg
-      {...props}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect
-        width="20"
-        height="14"
-        x="2"
-        y="7"
-        rx="2"
-      />
-
-      <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-
-      <path d="M2 12h20" />
-    </svg>
   );
 }
