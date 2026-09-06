@@ -7,7 +7,6 @@ import {
   Code2,
   GitBranch,
   BriefcaseBusiness,
-  MapPin,
   Plus,
   Sparkles,
   Terminal,
@@ -34,7 +33,6 @@ const STEPS = [
   "Your Role",
   "Tech Stack",
   "Looking For",
-  "Location",
   "Projects",
 ];
 
@@ -53,9 +51,6 @@ const EMPTY_PROFILE = {
 
   lookingFor: [],
 
-  locationMode: "nearby",
-  city: "",
-  radius: 25,
 
   github: "",
   linkedin: "",
@@ -302,25 +297,6 @@ export default function Onboarding() {
                 (item) => typeof item === "string"
               )
             : [],
-
-          locationMode:
-            ["nearby", "city", "global"].includes(
-              parsedDraft.locationMode
-            )
-              ? parsedDraft.locationMode
-              : "nearby",
-
-          city:
-            typeof parsedDraft.city === "string"
-              ? parsedDraft.city
-              : "",
-
-          radius:
-            Number.isFinite(Number(parsedDraft.radius)) &&
-            Number(parsedDraft.radius) >= 5 &&
-            Number(parsedDraft.radius) <= 100
-              ? Number(parsedDraft.radius)
-              : 25,
 
           github:
             typeof parsedDraft.github === "string"
@@ -581,20 +557,7 @@ export default function Onboarding() {
 
       return true;
     }
-
     if (step === 4) {
-      if (
-        profile.locationMode === "city" &&
-        !profile.city.trim()
-      ) {
-        setError("Please enter your city.");
-        return false;
-      }
-
-      return true;
-    }
-
-    if (step === 5) {
       return true;
     }
 
@@ -702,16 +665,6 @@ export default function Onboarding() {
           profile.collegeCompany.trim(),
 
         bio: profile.bio.trim(),
-
-        locationMode:
-          profile.locationMode,
-
-        city:
-          profile.locationMode === "city"
-            ? profile.city.trim()
-            : "",
-
-        radius: profile.radius,
 
         github: profile.github.trim(),
 
@@ -1028,13 +981,6 @@ export default function Onboarding() {
           )}
 
           {step === 4 && (
-            <LocationStep
-              profile={profile}
-              updateProfile={updateProfile}
-            />
-          )}
-
-          {step === 5 && (
             <ProjectsStep
               profile={profile}
               updateProfile={updateProfile}
@@ -1495,175 +1441,7 @@ function LookingForStep({
 }
 
 /* =========================================================
-   STEP 5 — LOCATION
-========================================================= */
-
-function LocationStep({
-  profile,
-  updateProfile,
-}) {
-  const modes = [
-    {
-      key: "nearby",
-      icon: MapPin,
-      title: "Nearby",
-      description:
-        "Find builders around you",
-    },
-    {
-      key: "city",
-      icon: MapPin,
-      title: "City",
-      description:
-        "Search a specific city",
-    },
-    {
-      key: "global",
-      icon: Globe,
-      title: "Global",
-      description:
-        "Anywhere in the world",
-    },
-  ];
-
-  return (
-    <div>
-      <StepIntro
-        icon={MapPin}
-        title="Where should we look?"
-        description="Choose how you want Devly to discover people for you."
-      />
-
-      <div className="mt-8 grid gap-3 md:grid-cols-3">
-        {modes.map((mode) => {
-          const Icon = mode.icon;
-
-          const selected =
-            profile.locationMode ===
-            mode.key;
-
-          return (
-            <button
-              type="button"
-              key={mode.key}
-              onClick={() =>
-                updateProfile(
-                  "locationMode",
-                  mode.key
-                )
-              }
-              className={`rounded-2xl border p-5 text-left transition ${
-                selected
-                  ? "border-[#BDFF00] bg-[#BDFF00]/10"
-                  : "border-white/10 bg-black hover:border-white/25"
-              }`}
-            >
-              <Icon
-                size={20}
-                className={
-                  selected
-                    ? "text-[#BDFF00]"
-                    : "text-white/30"
-                }
-              />
-
-              <h3 className="mt-5 text-sm font-black uppercase">
-                {mode.title}
-              </h3>
-
-              <p className="mt-1 text-xs text-white/35">
-                {mode.description}
-              </p>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Nearby */}
-
-      {profile.locationMode ===
-        "nearby" && (
-        <div className="mt-8 rounded-2xl border border-white/10 bg-black p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-black uppercase tracking-wider">
-                Discovery radius
-              </p>
-
-              <p className="mt-1 text-[11px] text-white/35">
-                How far should we search?
-              </p>
-            </div>
-
-            <span className="text-lg font-black text-[#BDFF00]">
-              {profile.radius} km
-            </span>
-          </div>
-
-          <input
-            type="range"
-            min="5"
-            max="100"
-            step="5"
-            value={profile.radius}
-            onChange={(event) =>
-              updateProfile(
-                "radius",
-                Number(
-                  event.target.value
-                )
-              )
-            }
-            className="mt-6 w-full accent-[#BDFF00]"
-          />
-
-          <div className="mt-2 flex justify-between text-[9px] font-bold text-white/20">
-            <span>5 KM</span>
-            <span>100 KM</span>
-          </div>
-        </div>
-      )}
-
-      {/* City */}
-
-      {profile.locationMode ===
-        "city" && (
-        <div className="mt-8">
-          <Input
-            label="City"
-            placeholder="e.g. Bengaluru"
-            value={profile.city}
-            onChange={(value) =>
-              updateProfile(
-                "city",
-                value
-              )
-            }
-          />
-        </div>
-      )}
-
-      {/* Global */}
-
-      {profile.locationMode ===
-        "global" && (
-        <div className="mt-8 rounded-2xl border border-[#BDFF00]/20 bg-[#BDFF00]/5 p-5">
-          <p className="text-xs font-black uppercase text-[#BDFF00]">
-            Worldwide discovery enabled
-          </p>
-
-          <p className="mt-2 text-xs leading-5 text-white/45">
-            Your discovery feed can include
-            builders from anywhere in the world.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* =========================================================
-   STEP 6 — PROJECTS
+   STEP 5 — PROJECTS
 ========================================================= */
 
 function ProjectsStep({

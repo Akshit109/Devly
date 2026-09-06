@@ -49,16 +49,6 @@ const RADIUS_OPTIONS = [5, 10, 25, 50, 100];
 
 const LOCATION_MODES = [
   {
-    value: "nearby",
-    label: "Nearby",
-    description: "People around you",
-  },
-  {
-    value: "city",
-    label: "City",
-    description: "People in your city",
-  },
-  {
     value: "global",
     label: "Global",
     description: "Anyone on Devly",
@@ -408,7 +398,7 @@ export default function Discover() {
     useState(true);
 
   const [filters, setFilters] = useState({
-    mode: "nearby",
+    mode: "global",
     city: "",
     radius: 25,
     age: AGE_OPTIONS[0],
@@ -446,21 +436,14 @@ export default function Discover() {
 
         setMyProfile(result?.profile || null);
 
-        const savedProfile =
-          result?.profile || {};
-
         setFilters((current) => ({
           ...current,
 
-          mode:
-            savedProfile.location_mode ||
-            current.mode,
+          mode: "global",
 
-          city:
-            savedProfile.city || "",
+          city: "",
 
-          radius:
-            savedProfile.radius_km || 25,
+          radius: current.radius,
         }));
       } catch (profileError) {
         console.error(
@@ -709,26 +692,11 @@ export default function Discover() {
         await supabase.rpc(
           "get_discovery_profiles",
           {
-            p_mode: filters.mode,
-
-            p_city:
-              filters.mode === "city"
-                ? filters.city ||
-                  myProfile?.city ||
-                  null
-                : null,
-
-            p_latitude:
-              filters.mode === "nearby"
-                ? myProfile?.latitude ||
-                  null
-                : null,
-
-            p_longitude:
-              filters.mode === "nearby"
-                ? myProfile?.longitude ||
-                  null
-                : null,
+            // Global discovery is permanent in V1.
+            p_mode: "global",
+            p_city: null,
+            p_latitude: null,
+            p_longitude: null,
 
             p_radius_km:
               filters.radius,
@@ -831,11 +799,6 @@ export default function Discover() {
     };
   }, [
     user?.id,
-    myProfile?.latitude,
-    myProfile?.longitude,
-    myProfile?.city,
-    filters.mode,
-    filters.city,
     filters.radius,
     filters.age.min,
     filters.age.max,
@@ -921,15 +884,9 @@ export default function Discover() {
       lookingFor: [],
       age: AGE_OPTIONS[0],
 
-      mode:
-        myProfile?.location_mode ||
-        "nearby",
-
-      city:
-        myProfile?.city || "",
-
-      radius:
-        myProfile?.radius_km || 25,
+      mode: "global",
+      city: "",
+      radius: 25,
     }));
 
     setSearchTech("");
@@ -1334,116 +1291,23 @@ export default function Discover() {
               {/* LOCATION */}
 
               <FilterSection
+            
                 title="Location"
-                icon={MapPin}
+                icon={Globe}
               >
-                <div className="grid grid-cols-3 gap-2">
-                  {LOCATION_MODES.map(
-                    (mode) => (
-                      <button
-                        key={mode.value}
-                        type="button"
-                        onClick={() =>
-                          setFilters(
-                            (current) => ({
-                              ...current,
-                              mode: mode.value,
-                            })
-                          )
-                        }
-                        className={[
-                          "rounded-xl border p-3 text-left transition",
-                          filters.mode ===
-                          mode.value
-                            ? "border-[#BDFF00]/40 bg-[#BDFF00]/[0.07]"
-                            : "border-white/10 bg-white/[0.02] hover:border-white/20",
-                        ].join(" ")}
-                      >
-                        <p
-                          className={[
-                            "text-[9px] font-black uppercase",
-                            filters.mode ===
-                            mode.value
-                              ? "text-[#BDFF00]"
-                              : "text-white/60",
-                          ].join(" ")}
-                        >
-                          {mode.label}
-                        </p>
-
-                        <p className="mt-1 text-[8px] leading-4 text-white/20">
-                          {mode.description}
-                        </p>
-                      </button>
-                    )
-                  )}
+                <div className="rounded-xl border border-[#BDFF00]/30 bg-[#BDFF00]/[0.07] p-3">
+                  <div className="flex items-center gap-2">
+                    <Globe size={14} className="text-[#BDFF00]" />
+                    <div>
+                      <p className="text-[9px] font-black uppercase text-[#BDFF00]">
+                        Global
+                      </p>
+                      <p className="mt-1 text-[8px] leading-4 text-white/30">
+                        Showing developers from anywhere on Devly.
+                      </p>
+                    </div>
+                  </div>
                 </div>
-
-                {filters.mode ===
-                  "city" && (
-                  <div className="mt-3">
-                    <label className="mb-2 block text-[8px] font-black uppercase tracking-wider text-white/25">
-                      City
-                    </label>
-
-                    <input
-                      value={filters.city}
-                      onChange={(event) =>
-                        setFilters(
-                          (current) => ({
-                            ...current,
-                            city:
-                              event.target.value,
-                          })
-                        )
-                      }
-                      placeholder={
-                        myProfile?.city ||
-                        "Enter city"
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-xs text-white outline-none placeholder:text-white/20 focus:border-[#BDFF00]/40"
-                    />
-                  </div>
-                )}
-
-                {filters.mode ===
-                  "nearby" && (
-                  <div className="mt-4">
-                    <div className="mb-2 flex items-center justify-between">
-                      <label className="text-[8px] font-black uppercase tracking-wider text-white/25">
-                        Radius
-                      </label>
-
-                      <span className="text-[9px] font-black text-[#BDFF00]">
-                        {filters.radius} km
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {RADIUS_OPTIONS.map(
-                        (radius) => (
-                          <FilterChip
-                            key={radius}
-                            active={
-                              filters.radius ===
-                              radius
-                            }
-                            onClick={() =>
-                              setFilters(
-                                (current) => ({
-                                  ...current,
-                                  radius,
-                                })
-                              )
-                            }
-                          >
-                            {radius} km
-                          </FilterChip>
-                        )
-                      )}
-                    </div>
-                  </div>
-                )}
               </FilterSection>
 
               {/* AGE */}
