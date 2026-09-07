@@ -8,6 +8,7 @@ import {
   Code2,
   ExternalLink,
   Filter,
+  GitBranch,
   Globe,
   Heart,
   Loader2,
@@ -17,6 +18,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   UserRound,
+  BriefcaseBusiness,
   X,
 } from "lucide-react";
 
@@ -179,6 +181,14 @@ function normalizeProfile(profile) {
   return {
     ...profile,
 
+    // The discovery RPC returns the storage path as
+    // `profile_image_url`. Keep both names supported so
+    // existing card/avatar components can render it.
+    profile_image_path:
+      profile?.profile_image_path ||
+      profile?.profile_image_url ||
+      null,
+
     roles,
     role: roles[0] || profile?.role || "",
 
@@ -258,7 +268,7 @@ function SelectBox({
     <select
       value={value}
       onChange={onChange}
-      className="w-full appearance-none rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 text-xs font-semibold text-white outline-none transition focus:border-[#BDFF00]/40"
+      className="min-h-11 w-full appearance-none rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3 text-sm font-semibold text-white outline-none transition focus:border-[#BDFF00]/40"
     >
       {children}
     </select>
@@ -275,7 +285,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       className={[
-        "rounded-lg border px-2.5 py-2 text-[9px] font-black uppercase tracking-wider transition",
+        "min-h-10 rounded-lg border px-3 py-2.5 text-[9px] font-black uppercase tracking-wider transition active:scale-[0.98]",
         active
           ? "border-[#BDFF00]/50 bg-[#BDFF00]/10 text-[#BDFF00]"
           : "border-white/10 bg-white/[0.02] text-white/40 hover:border-white/20 hover:text-white/70",
@@ -347,6 +357,23 @@ export default function Discover() {
 
   const [showFilters, setShowFilters] =
     useState(false);
+
+  // On mobile, the filter panel behaves like a bottom sheet.
+  // Lock the page behind it so scrolling stays inside the filter UI.
+  useEffect(() => {
+    if (!showFilters || typeof window === "undefined") {
+      return;
+    }
+
+    if (window.innerWidth < 1024) {
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+
+      return () => {
+        document.body.style.overflow = previousOverflow;
+      };
+    }
+  }, [showFilters]);
 
   const [showDetails, setShowDetails] =
     useState(false);
@@ -721,8 +748,20 @@ export default function Discover() {
       setShowDetails(false);
 
       try {
-        const data =
-          await fetchAllDiscoveryProfiles({ includeSwiped: false });
+        // First round: only profiles the user has never swiped on.
+        let data = await fetchAllDiscoveryProfiles({
+          includeSwiped: false,
+        });
+
+        // If the user has already swiped on everyone, immediately
+        // start a repeat round. Previous swipes are preserved; the
+        // RPC decides which users are still eligible (for example,
+        // active matches remain excluded).
+        if (data.length === 0) {
+          data = await fetchAllDiscoveryProfiles({
+            includeSwiped: true,
+          });
+        }
 
         if (cancelled) return;
 
@@ -993,9 +1032,10 @@ export default function Discover() {
           );
 
         if (repeatProfiles.length > 0) {
+          // Start the next repeat deck from profile 0.
+          // Previously swiped users are allowed by the RPC.
           setProfiles(repeatProfiles);
           setCurrentIndex(0);
-          setIsRepeatRound(true);
         } else {
           setProfiles([]);
           setCurrentIndex(0);
@@ -1248,11 +1288,20 @@ export default function Discover() {
               : "grid-cols-1",
           ].join(" ")}
         >
-          {/* FILTER SIDEBAR */}
+          {/* FILTER SIDEBAR / MOBILE BOTTOM SHEET */}
 
           {showFilters && (
-            <aside className="h-fit rounded-3xl border border-white/10 bg-[#090909] p-5 lg:sticky lg:top-5">
-              <div className="flex items-center justify-between">
+            <>
+              {/* Mobile-only backdrop */}
+              <button
+                type="button"
+                aria-label="Close filters"
+                onClick={() => setShowFilters(false)}
+                className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+              />
+
+              <aside className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-[2rem] border border-white/10 bg-[#090909] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl lg:static lg:z-auto lg:h-fit lg:max-h-none lg:overflow-visible lg:rounded-3xl lg:p-5 lg:shadow-none">
+                <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-1 flex items-center justify-between border-b border-white/10 bg-[#090909]/95 px-4 pb-3 pt-4 backdrop-blur-xl lg:static lg:mx-0 lg:mb-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0 lg:backdrop-blur-none">
                 <div>
                   <p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#BDFF00]">
                     Discovery
@@ -1263,42 +1312,31 @@ export default function Discover() {
                   </h2>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="text-[8px] font-black uppercase tracking-wider text-white/30 transition hover:text-[#BDFF00]"
-                >
-                  Clear all
-                </button>
-              </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="rounded-lg px-2 py-2 text-[8px] font-black uppercase tracking-wider text-white/30 transition hover:bg-white/[0.04] hover:text-[#BDFF00]"
+                    >
+                      Clear all
+                    </button>
 
-              {filterError && (
+                    <button
+                      type="button"
+                      onClick={() => setShowFilters(false)}
+                      aria-label="Done with filters"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-white/50 transition hover:border-[#BDFF00]/30 hover:text-[#BDFF00] lg:hidden"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                </div>
+
+                {filterError && (
                 <div className="mt-4 rounded-xl border border-red-400/20 bg-red-400/[0.04] px-3 py-2 text-[9px] text-red-200">
                   {filterError}
                 </div>
               )}
-
-              {/* LOCATION */}
-
-              <FilterSection
-            
-                title="Location"
-                icon={Globe}
-              >
-                <div className="rounded-xl border border-[#BDFF00]/30 bg-[#BDFF00]/[0.07] p-3">
-                  <div className="flex items-center gap-2">
-                    <Globe size={14} className="text-[#BDFF00]" />
-                    <div>
-                      <p className="text-[9px] font-black uppercase text-[#BDFF00]">
-                        Global
-                      </p>
-                      <p className="mt-1 text-[8px] leading-4 text-white/30">
-                        Showing developers from anywhere on Devly.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </FilterSection>
 
               {/* AGE */}
 
@@ -1638,14 +1676,26 @@ export default function Discover() {
                   )}
                 </div>
 
-                {filteredLookingForOptions.length ===
-                  0 && (
-                  <p className="py-3 text-[9px] text-white/20">
-                    No options found.
-                  </p>
-                )}
-              </FilterSection>
-            </aside>
+                  {filteredLookingForOptions.length ===
+                    0 && (
+                    <p className="py-3 text-[9px] text-white/20">
+                      No options found.
+                    </p>
+                  )}
+                </FilterSection>
+
+                {/* Mobile bottom-sheet action */}
+                <div className="sticky bottom-0 -mx-4 mt-2 border-t border-white/10 bg-[#090909]/95 px-4 pb-[env(safe-area-inset-bottom)] pt-3 backdrop-blur-xl lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowFilters(false)}
+                    className="w-full rounded-xl bg-[#BDFF00] px-4 py-3 text-[9px] font-black uppercase tracking-[0.16em] text-black transition active:scale-[0.99]"
+                  >
+                    Done · Apply Filters
+                  </button>
+                </div>
+              </aside>
+            </>
           )}
 
           {/* DISCOVERY */}
@@ -2419,7 +2469,7 @@ export default function Discover() {
                           rel="noreferrer"
                           className="flex items-center gap-2 rounded-xl border border-white/10 p-3 text-[9px] font-bold text-white/45 hover:border-[#BDFF00]/30 hover:text-[#BDFF00]"
                         >
-                          <Globe
+                          <GitBranch
                             size={13}
                           />
                           GitHub
@@ -2439,7 +2489,7 @@ export default function Discover() {
                           rel="noreferrer"
                           className="flex items-center gap-2 rounded-xl border border-white/10 p-3 text-[9px] font-bold text-white/45 hover:border-[#BDFF00]/30 hover:text-[#BDFF00]"
                         >
-                          <Globe
+                          <BriefcaseBusiness
                             size={13}
                           />
                           LinkedIn
