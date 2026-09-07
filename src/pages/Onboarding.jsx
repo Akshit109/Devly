@@ -23,12 +23,15 @@ import {
 } from "../services/profile";
 
 import { useAuth } from "../context/AuthContext";
+import { supabase } from "../lib/supabase";
 
 /* =========================================================
    CONSTANTS
 ========================================================= */
 
 const STEPS = [
+  "Name",
+  "Profile Image",
   "About You",
   "Your Role",
   "Tech Stack",
@@ -38,6 +41,7 @@ const STEPS = [
 
 const EMPTY_PROFILE = {
   name: "",
+  profileImagePath: "",
   username: "",
   age: "",
   collegeCompany: "",
@@ -241,6 +245,11 @@ export default function Onboarding() {
           name:
             typeof parsedDraft.name === "string"
               ? parsedDraft.name
+              : "",
+
+          profileImagePath:
+            typeof parsedDraft.profileImagePath === "string"
+              ? parsedDraft.profileImagePath
               : "",
 
           username:
@@ -491,7 +500,18 @@ export default function Onboarding() {
         setError("Please enter your name.");
         return false;
       }
+      return true;
+    }
 
+    if (step === 1) {
+      if (!profile.profileImagePath) {
+        setError("Please add a profile image to continue.");
+        return false;
+      }
+      return true;
+    }
+
+    if (step === 2) {
       if (!profile.username.trim()) {
         setError("Please choose a username.");
         return false;
@@ -520,7 +540,7 @@ export default function Onboarding() {
       return true;
     }
 
-    if (step === 1) {
+    if (step === 3) {
       if (!profile.roles.length) {
         setError(
           "Please select at least one role."
@@ -531,7 +551,7 @@ export default function Onboarding() {
       return true;
     }
 
-    if (step === 2) {
+    if (step === 4) {
       const totalTechnologies =
         profile.techKnown.length +
         profile.techLearning.length +
@@ -547,7 +567,7 @@ export default function Onboarding() {
       return true;
     }
 
-    if (step === 3) {
+    if (step === 5) {
       if (!profile.lookingFor.length) {
         setError(
           "Please select at least one option."
@@ -557,7 +577,7 @@ export default function Onboarding() {
 
       return true;
     }
-    if (step === 4) {
+    if (step === 6) {
       return true;
     }
 
@@ -652,6 +672,8 @@ export default function Onboarding() {
        */
       await saveProfile({
         name: profile.name.trim(),
+
+        profileImagePath: profile.profileImagePath || null,
 
         username: profile.username
           .trim()
@@ -947,13 +969,28 @@ export default function Onboarding() {
 
         <div className="rounded-[2rem] border border-white/10 bg-zinc-950 p-6 sm:p-8 lg:p-10">
           {step === 0 && (
-            <AboutStep
+            <NameStep
               profile={profile}
               updateProfile={updateProfile}
             />
           )}
 
           {step === 1 && (
+            <ProfileImageStep
+              profile={profile}
+              updateProfile={updateProfile}
+              userId={user?.id}
+            />
+          )}
+
+          {step === 2 && (
+            <AboutStep
+              profile={profile}
+              updateProfile={updateProfile}
+            />
+          )}
+
+          {step === 3 && (
             <RoleStep
               profile={profile}
               toggleArrayValue={
@@ -962,7 +999,7 @@ export default function Onboarding() {
             />
           )}
 
-          {step === 2 && (
+          {step === 4 && (
             <TechStep
               profile={profile}
               toggleTechnology={
@@ -971,7 +1008,7 @@ export default function Onboarding() {
             />
           )}
 
-          {step === 3 && (
+          {step === 5 && (
             <LookingForStep
               profile={profile}
               toggleArrayValue={
@@ -980,7 +1017,7 @@ export default function Onboarding() {
             />
           )}
 
-          {step === 4 && (
+          {step === 6 && (
             <ProjectsStep
               profile={profile}
               updateProfile={updateProfile}
@@ -1046,7 +1083,153 @@ export default function Onboarding() {
 }
 
 /* =========================================================
-   STEP 1 — ABOUT YOU
+   STEP 1 — NAME
+========================================================= */
+
+function NameStep({
+  profile,
+  updateProfile,
+}) {
+  return (
+    <div>
+      <StepIntro
+        icon={Sparkles}
+        title="What's your name?"
+        description="Start with the name you want people on Devly to see."
+      />
+
+      <div className="mt-10 max-w-xl">
+        <Input
+          label="Name"
+          placeholder="Your name"
+          value={profile.name}
+          onChange={(value) =>
+            updateProfile("name", value)
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================
+   STEP 2 — PROFILE IMAGE
+========================================================= */
+
+function ProfileImageStep({
+  profile,
+  updateProfile,
+  userId,
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [preview, setPreview] = useState(
+    profile.profileImagePath || ""
+  );
+
+  const handleImageChange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file || !userId) return;
+
+    if (!file.type.startsWith("image/")) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Please choose an image smaller than 5 MB.");
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    setPreview(objectUrl);
+    setUploading(true);
+
+    try {
+      const extension =
+        file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = `${userId}/profile-${Date.now()}.${extension}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("profile-images")
+        .upload(path, file, {
+          cacheControl: "3600",
+          contentType: file.type,
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      updateProfile("profileImagePath", path);
+    } catch (uploadError) {
+      console.error("Profile image upload failed:", uploadError);
+      setPreview("");
+      updateProfile("profileImagePath", "");
+      alert(uploadError?.message || "Couldn't upload your profile image.");
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+      setUploading(false);
+      event.target.value = "";
+    }
+  };
+
+  return (
+    <div>
+      <StepIntro
+        icon={Sparkles}
+        title="Add your profile photo."
+        description="Put a face to the profile. Choose a clear photo so people know who they're connecting with."
+      />
+
+      <div className="mt-10 flex flex-col items-center">
+        <label className="group relative block h-56 w-56 cursor-pointer overflow-hidden rounded-[2rem] border border-white/10 bg-black transition hover:border-[#BDFF00]/50">
+          {preview ? (
+            <img
+              src={
+                preview.startsWith("blob:")
+                  ? preview
+                  : preview
+              }
+              alt="Profile preview"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-white/25">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03]">
+                <Plus size={24} />
+              </div>
+              <span className="text-[9px] font-black uppercase tracking-wider">
+                Add Photo
+              </span>
+            </div>
+          )}
+
+          <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/70 via-transparent to-transparent p-4 opacity-0 transition group-hover:opacity-100">
+            <span className="text-[9px] font-black uppercase tracking-wider text-white">
+              {preview ? "Change Photo" : "Choose Photo"}
+            </span>
+          </div>
+
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageChange}
+            className="sr-only"
+          />
+        </label>
+
+        <p className="mt-5 text-center text-[9px] font-bold uppercase tracking-wider text-white/20">
+          JPG, PNG or WEBP · Max 5 MB
+        </p>
+
+        {uploading && (
+          <p className="mt-3 text-[9px] font-black uppercase tracking-wider text-[#BDFF00]">
+            Uploading photo...
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================
+   STEP 3 — ABOUT YOU
 ========================================================= */
 
 function AboutStep({
@@ -1062,18 +1245,6 @@ function AboutStep({
       />
 
       <div className="mt-8 grid gap-5 sm:grid-cols-2">
-        <Input
-          label="Name"
-          placeholder="Your name"
-          value={profile.name}
-          onChange={(value) =>
-            updateProfile(
-              "name",
-              value
-            )
-          }
-        />
-
         <Input
           label="Username"
           placeholder="@yourusername"

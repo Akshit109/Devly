@@ -316,7 +316,6 @@ export default function Signup() {
           </Link>
         </p>
 
-        {/* Terms */}
         <p className="mt-6 text-center text-[10px] leading-5 text-white/20">
           By creating an account, you agree to use Devly
           responsibly and respect other members.
