@@ -222,54 +222,108 @@ export default function AdminPanel() {
   }
 
   async function runEdgeAction(action, userId, extra = {}) {
-    setActionLoading(true);
-    setError("");
-    setSuccess("");
+  setActionLoading(true);
+  setError("");
+  setSuccess("");
 
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+  try {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
 
-      if (!session?.access_token) {
-        throw new Error("Admin session expired.");
+    if (sessionError) {
+      throw new Error(
+        sessionError.message ||
+          "Unable to get admin session."
+      );
+    }
+
+    if (!session?.access_token) {
+      throw new Error(
+        "Admin session expired. Please log in again."
+      );
+    }
+
+    const {
+      data,
+      error: functionError,
+    } = await supabase.functions.invoke(
+      "admin-user-action",
+      {
+        body: {
+          action,
+          userId,
+          ...extra,
+        },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
       }
+    );
 
-      const { data, error: functionError } =
-        await supabase.functions.invoke(
-          "admin-user-action",
-          {
-            body: {
-              action,
-              userId,
-              ...extra,
-            },
-          }
-        );
-
-      if (functionError) {
-        throw functionError;
-      }
-
-      if (data?.error) {
-        throw new Error(data.error);
-      }
-
-      return data;
-    } catch (err) {
-      console.error(err);
-
-      setError(
-        err?.message ||
-          "The admin action could not be completed."
+    if (functionError) {
+      console.error(
+        "Edge Function error:",
+        functionError
       );
 
-      return null;
-    } finally {
-      setActionLoading(false);
-    }
-  }
+      // Supabase FunctionsHttpError contains
+      // the actual Response in `context`.
+      if (functionError.context) {
+        try {
+          const errorBody =
+            await functionError.context.json();
 
+          console.error(
+            "Edge Function response:",
+            errorBody
+          );
+
+          throw new Error(
+            errorBody?.error ||
+              errorBody?.message ||
+              functionError.message ||
+              "Edge Function request failed."
+          );
+        } catch (parseError) {
+          if (
+            parseError instanceof Error &&
+            parseError.message !==
+              functionError.message
+          ) {
+            throw parseError;
+          }
+        }
+      }
+
+      throw new Error(
+        functionError.message ||
+          "The admin action could not be completed."
+      );
+    }
+
+    if (data?.error) {
+      throw new Error(data.error);
+    }
+
+    return data;
+  } catch (err) {
+    console.error(
+      "Admin action failed:",
+      err
+    );
+
+    setError(
+      err?.message ||
+        "The admin action could not be completed."
+    );
+
+    return null;
+  } finally {
+    setActionLoading(false);
+  }
+}
   async function banUser() {
     if (!selectedUser) return;
 

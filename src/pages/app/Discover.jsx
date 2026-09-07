@@ -1,4 +1,3 @@
-// src/pages/app/Discover.jsx
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -32,7 +31,7 @@ import { supabase } from "../../lib/supabase";
 import ProfileAvatar from "../../components/common/ProfileAvatar";
 import { getProfileImageUrl } from "../../services/profileImage";
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 200;
 const DAILY_LIKE_LIMIT = 20;
 
 const AGE_OPTIONS = [
@@ -43,16 +42,6 @@ const AGE_OPTIONS = [
   { label: "25–34", min: 25, max: 34 },
   { label: "30–44", min: 30, max: 44 },
   { label: "45+", min: 45, max: 100 },
-];
-
-const RADIUS_OPTIONS = [5, 10, 25, 50, 100];
-
-const LOCATION_MODES = [
-  {
-    value: "global",
-    label: "Global",
-    description: "Anyone on Devly",
-  },
 ];
 
 function normalizeName(value) {
@@ -376,6 +365,10 @@ export default function Discover() {
   const [lastSwipe, setLastSwipe] =
     useState(null);
 
+  // Keeps Undo correct even when Discovery loops back to profile 0.
+  const [lastSwipeIndex, setLastSwipeIndex] =
+    useState(null);
+
   const [searchTech, setSearchTech] =
     useState("");
 
@@ -679,67 +672,36 @@ export default function Discover() {
   /*
    * Fetch discovery profiles page-by-page.
    */
-  async function fetchAllDiscoveryProfiles() {
+  async function fetchAllDiscoveryProfiles({ includeSwiped = false } = {}) {
     if (!user?.id) {
       return [];
     }
 
-    let offset = 0;
-    const allProfiles = [];
+    const { data, error: rpcError } =
+      await supabase.rpc(
+        "get_discovery_profiles",
+        {
+          // Global discovery is permanent in V1.
+          p_mode: "global",
+          p_city: null,
+          p_latitude: null,
+          p_longitude: null,
+          p_radius_km: filters.radius,
+          p_min_age: filters.age.min,
+          p_max_age: filters.age.max,
+          p_role: filters.role || null,
+          p_technologies: filters.technologies,
+          p_looking_for: filters.lookingFor,
+          p_include_swiped: includeSwiped,
+          p_limit: PAGE_SIZE,
+        }
+      );
 
-    while (true) {
-      const { data, error: rpcError } =
-        await supabase.rpc(
-          "get_discovery_profiles",
-          {
-            // Global discovery is permanent in V1.
-            p_mode: "global",
-            p_city: null,
-            p_latitude: null,
-            p_longitude: null,
-
-            p_radius_km:
-              filters.radius,
-
-            p_min_age:
-              filters.age.min,
-
-            p_max_age:
-              filters.age.max,
-
-            p_role:
-              filters.role || null,
-
-            p_technologies:
-              filters.technologies,
-
-            p_looking_for:
-              filters.lookingFor,
-
-            p_limit: PAGE_SIZE,
-
-            p_offset: offset,
-          }
-        );
-
-      if (rpcError) {
-        throw rpcError;
-      }
-
-      const page = Array.isArray(data)
-        ? data
-        : [];
-
-      allProfiles.push(...page);
-
-      if (page.length < PAGE_SIZE) {
-        break;
-      }
-
-      offset += PAGE_SIZE;
+    if (rpcError) {
+      throw rpcError;
     }
 
-    return allProfiles;
+    return Array.isArray(data) ? data : [];
   }
 
   /*
@@ -755,11 +717,12 @@ export default function Discover() {
       setError("");
       setCurrentIndex(0);
       setLastSwipe(null);
+      setLastSwipeIndex(null);
       setShowDetails(false);
 
       try {
         const data =
-          await fetchAllDiscoveryProfiles();
+          await fetchAllDiscoveryProfiles({ includeSwiped: false });
 
         if (cancelled) return;
 
@@ -810,10 +773,10 @@ export default function Discover() {
   const currentProfile =
     profiles[currentIndex] || null;
 
-  const remainingCount = Math.max(
-    profiles.length - currentIndex,
-    0
-  );
+  const remainingCount =
+    profiles.length > 0
+      ? profiles.length - currentIndex
+      : 0;
 
   const selectedFilterCount =
     (filters.role ? 1 : 0) +
@@ -928,6 +891,10 @@ export default function Discover() {
     }
 
     const targetId = currentProfile.id;
+    const swipedProfileIndex = currentIndex;
+    const isLastProfile =
+      profiles.length > 0 &&
+      currentIndex >= profiles.length - 1;
 
     setProcessingSwipe(true);
     setError("");
@@ -980,50 +947,70 @@ export default function Discover() {
         );
 
       setLikesUsed(serverLikesUsed);
-      setLikesRemaining(
-        serverLikesRemaining
-      );
+      setLikesRemaining(serverLikesRemaining);
 
-      /*
-       * RPC rejected the action.
-       */
       if (!result.success) {
         setError(
           result.message ||
             "This action couldn't be completed."
         );
-
         return;
       }
 
-      /*
-       * Remember the swipe for undo.
-       */
-      setLastSwipe({
-        profile: currentProfile,
-        action,
-      });
-
-      /*
-       * Move to next profile.
-       */
-      setCurrentIndex(
-        (index) => index + 1
-      );
+      // Save Undo only while staying inside the current deck.
+      if (!isLastProfile) {
+        setLastSwipe({
+          profile: currentProfile,
+          action,
+          index: swipedProfileIndex,
+        });
+        setLastSwipeIndex(swipedProfileIndex);
+      } else {
+        // The old deck is replaced below, so an old index is no longer valid.
+        setLastSwipe(null);
+        setLastSwipeIndex(null);
+      }
 
       setShowDetails(false);
 
-      /*
-       * Mutual match.
-       */
+      if (isLastProfile) {
+        // ----------------------------------------------------
+        // CURRENT DECK FINISHED
+        //
+        // Fetch a fresh repeat deck including people already
+        // swiped. This is what makes PASS profiles return.
+        // ----------------------------------------------------
+        const repeatData =
+          await fetchAllDiscoveryProfiles({
+            includeSwiped: true,
+          });
+
+        const repeatProfiles = repeatData
+          .map(normalizeProfile)
+          .filter(
+            (profile) =>
+              profile.id !== user.id
+          );
+
+        if (repeatProfiles.length > 0) {
+          setProfiles(repeatProfiles);
+          setCurrentIndex(0);
+          setIsRepeatRound(true);
+        } else {
+          setProfiles([]);
+          setCurrentIndex(0);
+        }
+      } else {
+        // Normal movement through the current deck.
+        setCurrentIndex((index) => index + 1);
+      }
+
       if (
         action === "like" &&
         result.matched &&
         result.match_id
       ) {
-        setMatchedProfile(
-          currentProfile
-        );
+        setMatchedProfile(currentProfile);
         setShowMatch(true);
       }
     } catch (swipeError) {
@@ -1081,11 +1068,14 @@ export default function Discover() {
         throw deleteError;
       }
 
-      setCurrentIndex((index) =>
-        Math.max(index - 1, 0)
+      setCurrentIndex(
+        lastSwipeIndex ??
+          lastSwipe.index ??
+          0
       );
 
       setLastSwipe(null);
+      setLastSwipeIndex(null);
     } catch (undoError) {
       console.error(
         "Undo failed:",
@@ -1772,19 +1762,19 @@ export default function Discover() {
                   </div>
 
                   <p className="mt-6 text-[9px] font-black uppercase tracking-[0.25em] text-[#BDFF00]">
-                    End of the deck
+                    Discovery
                   </p>
 
                   <h2 className="mt-2 text-3xl font-black italic uppercase tracking-tight">
-                    No more profiles
+                    No profiles yet
                   </h2>
 
                   <p className="mt-3 text-sm leading-6 text-white/35">
-                    You've seen every profile
+                    There are no profiles
                     matching your current
-                    filters. Change your filters
-                    or check back when new people
-                    join Devly.
+                    filters yet. Try changing
+                    your filters or check back
+                    when more people join Devly.
                   </p>
 
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
