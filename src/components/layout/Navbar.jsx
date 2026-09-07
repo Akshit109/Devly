@@ -1,12 +1,17 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import logo from "../../assets/images/logo2.webp";
 
 export default function Navbar() {
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-white/10 bg-black/70 backdrop-blur-xl">
       <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-6 lg:px-8">
-        <Link to="/" className="text-2xl font-bold tracking-tight">
-          Devly<span className="text-white/40">.</span>
+        <Link to="/" className="flex items-center">
+          <img
+            src={logo}
+            alt="Devly"
+            className="h-10 w-auto object-contain"
+          />
         </Link>
 
         <nav className="hidden items-center gap-8 text-sm text-white/60 md:flex">

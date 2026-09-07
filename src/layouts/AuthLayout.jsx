@@ -1,5 +1,7 @@
 import { Code2, Terminal, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
+import logo from "../assets/images/logo2.webp";
+
 
 export default function AuthLayout({ children, title, subtitle }) {
   return (
@@ -23,16 +25,13 @@ export default function AuthLayout({ children, title, subtitle }) {
       {/* Navbar */}
       <header className="relative z-10 border-b border-white/10">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#BDFF00] bg-[#BDFF00] text-black shadow-[0_0_20px_rgba(189,255,0,0.25)]">
-              <Code2 className="h-5 w-5" />
-            </div>
-
-            <span className="text-2xl font-black italic uppercase tracking-tighter">
-              DEV<span className="text-[#BDFF00]">LY</span>
-            </span>
-          </Link>
-
+          <Link to="/" className="flex items-center">
+                    <img
+                      src={logo}
+                      alt="Devly"
+                      className="h-10 w-auto object-contain"
+                    />
+                  </Link>
           <Link
             to="/"
             className="text-xs font-black uppercase tracking-wider text-white/40 transition hover:text-white"

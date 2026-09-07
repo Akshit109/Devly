@@ -117,7 +117,7 @@ export default function Banned() {
 
         <div className="mt-6 flex flex-col gap-3">
           <a
-            href="mailto:admin@devly.app"
+            href="mailto:jaiswalakshit4@gmail.com"
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#BDFF00] px-5 py-3 text-xs font-black uppercase tracking-wider text-black transition hover:bg-[#caff33]"
           >
             <Mail size={16} />

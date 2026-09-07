@@ -12,6 +12,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import logo from "../assets/images/logo2.webp";
 
 import { Link } from "react-router-dom";
 
@@ -36,14 +37,12 @@ export default function Landing() {
 
       {/* Navbar */}
       <header className="relative z-20 mx-auto flex max-w-7xl items-center justify-between border-b border-white/10 px-6 py-5 lg:px-8">
-        <Link to="/" className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#BDFF00] bg-[#BDFF00] text-black shadow-[0_0_20px_rgba(189,255,0,0.25)]">
-            <Code2 className="h-5 w-5" />
-          </div>
-
-          <span className="text-2xl font-black italic uppercase tracking-tighter">
-            DEV<span className="text-[#BDFF00]">LY</span>
-          </span>
+        <Link to="/" className="flex items-center">
+          <img
+            src={logo}
+            alt="Devly"
+            className="h-10 w-auto object-contain"
+          />
         </Link>
 
         <div className="flex items-center gap-3">

@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import logo from "../assets/images/logo2.webp";
 
 const navigation = [
   {
@@ -85,18 +86,17 @@ export default function AppLayout() {
       {/* Mobile top bar */}
       <header className="fixed left-0 right-0 top-0 z-50 flex h-16 items-center justify-between border-b border-white/10 bg-[#0A0A0A]/90 px-5 backdrop-blur-xl lg:hidden">
         <button
+          type="button"
           onClick={() => navigate("/app/discover")}
-          className="flex items-center gap-2"
+          className="flex items-center"
+          aria-label="Go to Devly Discover"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#BDFF00] text-black">
-            <Code2 size={18} strokeWidth={2.5} />
-          </div>
-
-          <span className="text-lg font-black italic tracking-tight">
-            DEVLY<span className="text-[#BDFF00]">.</span>
-          </span>
+          <img
+            src={logo}
+            alt="Devly"
+            className="h-10 w-auto object-contain"
+          />
         </button>
-
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
           className="rounded-lg border border-white/10 p-2 text-white/70 hover:border-[#BDFF00]/40 hover:text-[#BDFF00]"
@@ -136,13 +136,13 @@ export default function AppLayout() {
             onClick={() => navigate("/app/discover")}
             className="flex items-center gap-3"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#BDFF00] text-black">
-              <Code2 size={20} strokeWidth={2.5} />
-            </div>
+            
 
-            <div className="text-xl font-black italic tracking-tight">
-              DEVLY<span className="text-[#BDFF00]">.</span>
-            </div>
+           <img
+            src={logo}
+            alt="Devly"
+            className="h-10 w-auto object-contain"
+          />
           </button>
         </div>
 
@@ -226,11 +226,10 @@ function NavigationGroup({ items, onNavigate }) {
 
                 {item.label === "Likes" && (
                   <span
-                    className={`ml-auto rounded-full px-2 py-0.5 text-[9px] font-black ${
-                      isActive
+                    className={`ml-auto rounded-full px-2 py-0.5 text-[9px] font-black ${isActive
                         ? "bg-black/10 text-black"
                         : "bg-[#BDFF00]/10 text-[#BDFF00]"
-                    }`}
+                      }`}
                   >
                     20
                   </span>

@@ -249,7 +249,7 @@ export default function Login() {
 
             <div className="border-t border-red-500/10 px-4 py-3">
               <a
-                href="mailto:admin@devly.app"
+                href="mailto:jaiswalakshit4@gmail.com"
                 className="text-xs font-bold uppercase tracking-wider text-red-300 transition hover:text-white"
               >
                 Contact Admin →
