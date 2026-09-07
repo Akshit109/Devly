@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +8,7 @@ import {
   Mail,
   User,
 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 
 import AuthLayout from "../layouts/AuthLayout";
 import { signUpWithEmail } from "../services/auth";
@@ -23,12 +23,19 @@ export default function Signup() {
     password: "",
   });
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState("");
-  const [error, setError] = useState("");
+  const [showPassword, setShowPassword] =
+    useState(false);
 
-  const handleChange = (e) => {
+  const [loading, setLoading] =
+    useState(false);
+
+  const [oauthLoading, setOauthLoading] =
+    useState("");
+
+  const [error, setError] =
+    useState("");
+
+  function handleChange(e) {
     const { name, value } = e.target;
 
     setForm((previous) => ({
@@ -39,9 +46,9 @@ export default function Signup() {
     if (error) {
       setError("");
     }
-  };
+  }
 
-  const handleSignup = async (e) => {
+  async function handleSignup(e) {
     e.preventDefault();
 
     setError("");
@@ -50,88 +57,177 @@ export default function Signup() {
     const email = form.email.trim().toLowerCase();
     const password = form.password;
 
+    /*
+     * Basic validation
+     */
     if (!name) {
-      setError("Enter your name.");
-      return;
-    }
-
-    if (name.length < 2) {
-      setError("Name must contain at least 2 characters.");
+      setError("Please enter your name.");
       return;
     }
 
     if (!email) {
-      setError("Enter your email address.");
+      setError("Please enter your email.");
       return;
     }
 
-    if (!email.includes("@")) {
-      setError("Enter a valid email address.");
+    if (!password) {
+      setError("Please enter a password.");
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (password.length < 6) {
+      setError(
+        "Password must be at least 6 characters."
+      );
       return;
     }
 
     try {
       setLoading(true);
 
+      /*
+       * signUpWithEmail clears any previous Supabase
+       * session before creating this new account.
+       */
       const data = await signUpWithEmail({
         name,
         email,
         password,
       });
 
+      console.log(
+        "========== DEVLY SIGNUP =========="
+      );
+
+      console.log(
+        "Signup user:",
+        data?.user
+      );
+
+      console.log(
+        "Signup email:",
+        data?.user?.email
+      );
+
+      console.log(
+        "Signup session:",
+        data?.session
+      );
+
+      console.log(
+        "================================="
+      );
+
       /*
-       * Supabase may return a user with no session when
-       * email confirmation is enabled.
+       * Supabase should always return a user
+       * when signup succeeds.
        */
-
-      if (data?.user) {
-        navigate("/verify-email", {
-          replace: true,
-          state: {
-            email,
-          },
-        });
-
-        return;
+      if (!data?.user) {
+        throw new Error(
+          "Account could not be created. Please try again."
+        );
       }
 
-      setError(
-        "Your account could not be created. Please try again."
-      );
+      /*
+       * IMPORTANT:
+       *
+       * Always use the email that was entered into
+       * THIS signup form when going to VerifyEmail.
+       *
+       * Do not take the email from AuthContext or
+       * another existing session.
+       */
+      navigate("/verify-email", {
+        replace: true,
+        state: {
+          email,
+        },
+      });
     } catch (err) {
-      console.error("Signup error:", err);
-
-      setError(
-        err?.message || "Unable to create your account."
+      console.error(
+        "Signup error:",
+        err
       );
+
+      let message =
+        "Unable to create your account. Please try again.";
+
+      if (err?.message) {
+        message = err.message;
+      }
+
+      /*
+       * Make common Supabase errors more user-friendly.
+       */
+      if (
+        err?.message
+          ?.toLowerCase()
+          .includes("user already registered")
+      ) {
+        message =
+          "An account with this email already exists. Please log in instead.";
+      }
+
+      if (
+        err?.message
+          ?.toLowerCase()
+          .includes("password should be at least")
+      ) {
+        message =
+          "Password must be at least 6 characters.";
+      }
+
+      if (
+        err?.message
+          ?.toLowerCase()
+          .includes("invalid email")
+      ) {
+        message =
+          "Please enter a valid email address.";
+      }
+
+      setError(message);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const handleOAuth = async (provider) => {
+  async function handleOAuth(provider) {
     try {
       setError("");
       setOauthLoading(provider);
 
-      const { error: oauthError } =
-        await supabase.auth.signInWithOAuth({
-          provider,
-          options: {
-            redirectTo: `${window.location.origin}/onboarding`,
-          },
-        });
+      /*
+       * Clear any existing session before starting
+       * OAuth signup/login.
+       */
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session) {
+        await supabase.auth.signOut();
+      }
+
+      const {
+        error: oauthError,
+      } = await supabase.auth.signInWithOAuth({
+        provider,
+
+        options: {
+          redirectTo:
+            `${window.location.origin}/onboarding`,
+        },
+      });
 
       if (oauthError) {
         throw oauthError;
       }
     } catch (err) {
-      console.error("OAuth error:", err);
+      console.error(
+        `${provider} OAuth error:`,
+        err
+      );
 
       setError(
         err?.message ||
@@ -140,34 +236,37 @@ export default function Signup() {
 
       setOauthLoading("");
     }
-  };
+  }
 
   return (
     <AuthLayout>
       <div className="w-full max-w-md">
+
         {/* Back */}
         <Link
           to="/"
           className="mb-8 inline-flex items-center gap-2 text-sm text-white/40 transition hover:text-white"
         >
           <ArrowLeft size={16} />
-          Back to home
+
+          Back
         </Link>
 
-        {/* Heading */}
+        {/* Header */}
         <div className="mb-8">
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-[#BDFF00]">
-            Create your account
+            Join Devly
           </p>
 
           <h1 className="text-4xl font-black italic uppercase leading-none tracking-tight text-white sm:text-5xl">
-            JOIN
+            BUILD
             <br />
-            DEVLY.
+            YOUR NETWORK.
           </h1>
 
-          <p className="mt-4 max-w-sm text-sm leading-6 text-white/45">
-            Build your profile. Find developers. Match on ideas.
+          <p className="mt-5 text-sm leading-6 text-white/40">
+            Find developers, designers, founders
+            and builders who match your stack.
           </p>
         </div>
 
@@ -178,11 +277,12 @@ export default function Signup() {
           </div>
         )}
 
-        {/* Form */}
+        {/* Signup Form */}
         <form
           onSubmit={handleSignup}
-          className="space-y-5"
+          className="space-y-4"
         >
+
           {/* Name */}
           <div>
             <label
@@ -202,12 +302,12 @@ export default function Signup() {
                 id="name"
                 name="name"
                 type="text"
+                autoComplete="name"
+                placeholder="Your name"
                 value={form.name}
                 onChange={handleChange}
-                placeholder="Your name"
-                autoComplete="name"
                 disabled={loading}
-                className="h-12 w-full border border-white/10 bg-white/[0.03] pl-11 pr-4 text-sm text-white outline-none placeholder:text-white/20 transition focus:border-[#BDFF00]/50"
+                className="h-13 w-full border border-white/10 bg-white/[0.03] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-white/20 focus:border-[#BDFF00]/50 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
           </div>
@@ -231,12 +331,12 @@ export default function Signup() {
                 id="email"
                 name="email"
                 type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
                 value={form.email}
                 onChange={handleChange}
-                placeholder="you@example.com"
-                autoComplete="email"
                 disabled={loading}
-                className="h-12 w-full border border-white/10 bg-white/[0.03] pl-11 pr-4 text-sm text-white outline-none placeholder:text-white/20 transition focus:border-[#BDFF00]/50"
+                className="h-13 w-full border border-white/10 bg-white/[0.03] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-white/20 focus:border-[#BDFF00]/50 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
           </div>
@@ -254,21 +354,29 @@ export default function Signup() {
               <input
                 id="password"
                 name="password"
-                type={showPassword ? "text" : "password"}
+                type={
+                  showPassword
+                    ? "text"
+                    : "password"
+                }
+                autoComplete="new-password"
+                placeholder="Create a password"
                 value={form.password}
                 onChange={handleChange}
-                placeholder="Minimum 8 characters"
-                autoComplete="new-password"
                 disabled={loading}
-                className="h-12 w-full border border-white/10 bg-white/[0.03] px-4 pr-12 text-sm text-white outline-none placeholder:text-white/20 transition focus:border-[#BDFF00]/50"
+                className="h-13 w-full border border-white/10 bg-white/[0.03] px-4 pr-12 text-sm text-white outline-none transition placeholder:text-white/20 focus:border-[#BDFF00]/50 disabled:cursor-not-allowed disabled:opacity-50"
               />
 
               <button
                 type="button"
                 onClick={() =>
-                  setShowPassword((value) => !value)
+                  setShowPassword(
+                    (previous) =>
+                      !previous
+                  )
                 }
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-white/30 transition hover:text-white"
+                disabled={loading}
+                className="absolute right-0 top-0 flex h-13 w-12 items-center justify-center text-white/25 transition hover:text-white disabled:cursor-not-allowed"
                 aria-label={
                   showPassword
                     ? "Hide password"
@@ -282,16 +390,27 @@ export default function Signup() {
                 )}
               </button>
             </div>
+
+            <p className="mt-2 text-[10px] text-white/20">
+              Minimum 6 characters
+            </p>
           </div>
 
           {/* Submit */}
           <button
             type="submit"
-            disabled={loading || oauthLoading !== ""}
+            disabled={
+              loading ||
+              !!oauthLoading
+            }
             className="group flex h-13 w-full items-center justify-center gap-3 bg-[#BDFF00] px-5 text-sm font-black uppercase tracking-wide text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? (
-              "Creating Account..."
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+
+                Creating Account...
+              </>
             ) : (
               <>
                 Create Account
@@ -305,8 +424,67 @@ export default function Signup() {
           </button>
         </form>
 
+        {/* Divider */}
+        <div className="my-7 flex items-center gap-4">
+          <div className="h-px flex-1 bg-white/10" />
+
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/20">
+            Or continue with
+          </span>
+
+          <div className="h-px flex-1 bg-white/10" />
+        </div>
+
+        {/* OAuth */}
+        <div className="grid grid-cols-2 gap-3">
+
+          {/* Google */}
+          <button
+            type="button"
+            onClick={() =>
+              handleOAuth("google")
+            }
+            disabled={
+              loading ||
+              !!oauthLoading
+            }
+            className="flex h-12 items-center justify-center gap-2 border border-white/10 bg-white/[0.02] text-xs font-bold uppercase tracking-wider text-white/60 transition hover:border-white/20 hover:bg-white/[0.05] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {oauthLoading === "google" ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/10 border-t-white" />
+            ) : (
+              <span className="text-base font-bold">
+                G
+              </span>
+            )}
+
+            Google
+          </button>
+
+          {/* GitHub */}
+          <button
+            type="button"
+            onClick={() =>
+              handleOAuth("github")
+            }
+            disabled={
+              loading ||
+              !!oauthLoading
+            }
+            className="flex h-12 items-center justify-center gap-2 border border-white/10 bg-white/[0.02] text-xs font-bold uppercase tracking-wider text-white/60 transition hover:border-white/20 hover:bg-white/[0.05] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {oauthLoading === "github" ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/10 border-t-white" />
+            ) : (
+              <GitBranch size={17} />
+            )}
+
+            GitHub
+          </button>
+        </div>
+
         {/* Login */}
-        <p className="mt-8 text-center text-sm text-white/35">
+        <p className="mt-8 text-center text-xs text-white/30">
           Already have an account?{" "}
           <Link
             to="/login"
@@ -316,9 +494,10 @@ export default function Signup() {
           </Link>
         </p>
 
-        <p className="mt-6 text-center text-[10px] leading-5 text-white/20">
-          By creating an account, you agree to use Devly
-          responsibly and respect other members.
+        {/* Terms */}
+        <p className="mt-5 text-center text-[10px] leading-5 text-white/15">
+          By creating an account, you agree to
+          use Devly responsibly and respectfully.
         </p>
       </div>
     </AuthLayout>

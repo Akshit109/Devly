@@ -5,16 +5,31 @@ export async function signUpWithEmail({
   email,
   password,
 }) {
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        name,
+  /*
+   * Clear any previously authenticated account.
+   */
+  const {
+    data: { session: existingSession },
+  } = await supabase.auth.getSession();
+
+  if (existingSession) {
+    await supabase.auth.signOut();
+  }
+
+  const { data, error } =
+    await supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+
+      options: {
+        data: {
+          name,
+        },
+
+        emailRedirectTo:
+          `${window.location.origin}/onboarding`,
       },
-      emailRedirectTo: `${window.location.origin}/onboarding`,
-    },
-  });
+    });
 
   if (error) {
     throw error;
@@ -29,7 +44,7 @@ export async function signInWithEmail({
 }) {
   const { data, error } =
     await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim().toLowerCase(),
       password,
     });
 
@@ -41,7 +56,8 @@ export async function signInWithEmail({
 }
 
 export async function signOut() {
-  const { error } = await supabase.auth.signOut();
+  const { error } =
+    await supabase.auth.signOut();
 
   if (error) {
     throw error;
@@ -51,7 +67,12 @@ export async function signOut() {
 export async function getCurrentUser() {
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
+
+  if (error) {
+    throw error;
+  }
 
   return user;
 }
@@ -59,7 +80,12 @@ export async function getCurrentUser() {
 export async function getCurrentSession() {
   const {
     data: { session },
+    error,
   } = await supabase.auth.getSession();
+
+  if (error) {
+    throw error;
+  }
 
   return session;
 }

@@ -30,15 +30,23 @@ export function AuthProvider({ children }) {
     setProfileLoading(true);
 
     try {
-      const { data, error } = await supabase
+      const {
+        data,
+        error,
+      } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", currentUser.id)
         .maybeSingle();
 
       if (error) {
-        console.error("Failed to load profile:", error);
+        console.error(
+          "Failed to load profile:",
+          error
+        );
+
         setProfile(null);
+
         return null;
       }
 
@@ -54,23 +62,50 @@ export function AuthProvider({ children }) {
     let mounted = true;
 
     async function initializeAuth() {
-      const {
-        data: { session: currentSession },
-      } = await supabase.auth.getSession();
+      try {
+        const {
+          data: { session: currentSession },
+          error,
+        } = await supabase.auth.getSession();
 
-      if (!mounted) return;
+        if (error) {
+          throw error;
+        }
 
-      setSession(currentSession);
-      setUser(currentSession?.user || null);
+        if (!mounted) return;
 
-      if (currentSession?.user) {
-        await loadProfile(currentSession.user);
-      } else {
-        setProfile(null);
-      }
+        const currentUser =
+          currentSession?.user || null;
 
-      if (mounted) {
-        setLoading(false);
+        /*
+         * Keep the real Supabase session.
+         *
+         * We do NOT consider the user fully authenticated
+         * until their email has been confirmed.
+         */
+        setSession(currentSession);
+        setUser(currentUser);
+
+        if (currentUser) {
+          await loadProfile(currentUser);
+        } else {
+          setProfile(null);
+        }
+      } catch (error) {
+        console.error(
+          "Failed to initialize authentication:",
+          error
+        );
+
+        if (mounted) {
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
       }
     }
 
@@ -82,11 +117,14 @@ export function AuthProvider({ children }) {
       async (_event, nextSession) => {
         if (!mounted) return;
 
-        setSession(nextSession);
-        setUser(nextSession?.user || null);
+        const nextUser =
+          nextSession?.user || null;
 
-        if (nextSession?.user) {
-          await loadProfile(nextSession.user);
+        setSession(nextSession);
+        setUser(nextUser);
+
+        if (nextUser) {
+          await loadProfile(nextUser);
         } else {
           setProfile(null);
         }
@@ -102,15 +140,39 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function refreshProfile() {
-    if (!user) return null;
+    if (!user) {
+      return null;
+    }
 
     return loadProfile(user);
   }
 
-  const isBanned = profile?.is_banned === true;
+  /*
+   * This is the ONLY check used to determine
+   * whether the email has actually been confirmed.
+   */
+  const isEmailVerified =
+    !!user?.email_confirmed_at;
+
+  /*
+   * A user is considered authenticated by Devly
+   * only when both conditions are true:
+   *
+   * 1. Supabase session exists
+   * 2. Email has been confirmed
+   */
+  const isAuthenticated =
+    !!session && isEmailVerified;
+
+  const isProfileComplete =
+    !!profile?.profile_completed;
+
+  const isBanned =
+    profile?.is_banned === true;
 
   const banMessage =
-    profile?.ban_message || DEFAULT_BAN_MESSAGE;
+    profile?.ban_message ||
+    DEFAULT_BAN_MESSAGE;
 
   const value = useMemo(
     () => ({
@@ -123,8 +185,9 @@ export function AuthProvider({ children }) {
 
       refreshProfile,
 
-      isAuthenticated: !!session,
-      isProfileComplete: !!profile?.profile_completed,
+      isAuthenticated,
+      isEmailVerified,
+      isProfileComplete,
 
       isBanned,
       banMessage,
@@ -133,8 +196,14 @@ export function AuthProvider({ children }) {
       session,
       user,
       profile,
+
       loading,
       profileLoading,
+
+      isAuthenticated,
+      isEmailVerified,
+      isProfileComplete,
+
       isBanned,
       banMessage,
     ]
